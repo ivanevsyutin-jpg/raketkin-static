@@ -530,7 +530,7 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
   function rkLivePrices() {
     try {
       if (window.__rkLive || location.pathname.indexOf("/tproduct/") === 0) return;
-      if (!document.querySelector(".rk-bp__price, .rk-rv__price, .rk-rv__mbar, .rk-rv table")) return;
+      if (!document.querySelector(".rk-bp__price, .rk-rv__price, .rk-rv__mbar, .rk-rv table, .rk-top__price, .rk-art__table")) return;
       window.__rkLive = true;
       var KEY = "rkLiveP1", TTL = 600000, cached = null;
       try { cached = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
@@ -555,9 +555,10 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
         }
         var bar = document.querySelector(".rk-rv__mbar");
         if (bar) { var pb = map[uidOf(bar.querySelector('a[href*="/tproduct/"]'))], b = bar.querySelector("b"); if (pb && pb.price && b) b.textContent = money(pb.price); }
-        document.querySelectorAll(".rk-rv table tr").forEach(function (tr) {
-          var p = map[uidOf(tr.querySelector('a[href*="/tproduct/"]'))], td = tr.querySelector("td:last-child");
-          if (p && p.price && td && /\d\s?\d{3}\s?₽/.test(td.textContent)) td.textContent = money(p.price);
+        document.querySelectorAll("table tr").forEach(function (tr) {
+          var p = map[uidOf(tr.querySelector('a[href*="/tproduct/"]'))]; if (!p || !p.price) return;
+          var td = tr.querySelector("td.rk-top__price") || [].filter.call(tr.querySelectorAll("td"), function (x) { return /^\s*\d{1,3}(\s\d{3})+\s?₽\s*$/.test(x.textContent); })[0];
+          if (td) td.textContent = money(p.price);
         });
       }
       if (cached && cached.t > Date.now() - TTL) { apply(cached.m); return; }
