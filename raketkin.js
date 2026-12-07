@@ -683,7 +683,31 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
     today.textContent = !inStock ? "Под заказ: напишите нам, назовём срок" : (h < 19 ? "Заберёте сегодня до 21:00 по Москве" : "Привезём завтра по Москве, по России отправим в день заказа");
     var kit = document.createElement("div"); kit.className = "rk-kit";
     kit.textContent = kitTxt;
-    box.appendChild(today); box.appendChild(kit);
+    box.appendChild(today);
+    if (!inStock) {
+      // Out of stock: offer the successor model (if any) or similar in-stock models, plus a restock notice via Telegram
+      var SUC = {
+        "944955152942": ["https://raketkin.shop/tproduct/287566984523-bullpadel-vertex-05-2027", "Bullpadel Vertex 05 2027"],
+        "433383129282": ["https://raketkin.shop/tproduct/563589552773-bullpadel-vertex-05-hybrid-2027", "Bullpadel Vertex 05 Hybrid 2027"],
+        "283161439992": ["https://raketkin.shop/tproduct/784425564473-bullpadel-neuron-02-2027", "Bullpadel Neuron 02 2027"],
+        "207724759133": ["https://raketkin.shop/tproduct/584416237083-babolat-viper-juan-lebron-31-2027", "Babolat Viper Juan Lebron 3.1 2027"]
+      };
+      var um = location.pathname.match(/\/tproduct\/(\d+)-/), suc = um && SUC[um[1]];
+      var alt = document.createElement("div"); alt.className = "rk-oos-alt";
+      if (suc) {
+        var na = document.createElement("a"); na.href = suc[0]; na.textContent = "Есть новая версия: " + suc[1]; alt.appendChild(na);
+      } else {
+        var nb = [].filter.call(document.querySelectorAll(".js-store-prod-text strong"), function (x) { return /или соседние модели/.test(x.textContent); })[0];
+        if (nb) { var sa = document.createElement("a"); sa.href = "#"; sa.textContent = "Похожие модели в наличии";
+          sa.addEventListener("click", function (e) { e.preventDefault(); nb.scrollIntoView({ behavior: "smooth", block: "center" }); }); alt.appendChild(sa); }
+      }
+      var nt = document.createElement("a"); nt.href = TG; nt.target = "_blank"; nt.rel = "noopener"; nt.textContent = "Сообщить о поступлении"; alt.appendChild(nt);
+      box.appendChild(alt);
+      if (!document.getElementById("rk-oos-alt-css")) { var cs = document.createElement("style"); cs.id = "rk-oos-alt-css";
+        cs.textContent = ".rk-oos-alt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.rk-oos-alt a{display:inline-block;box-sizing:border-box;min-height:44px;padding:12px 14px;border-radius:4px;font-weight:700;font-size:14px;line-height:20px;text-decoration:none}.rk-oos-alt a:first-child{background:#C9E64A;color:#14181A}.rk-oos-alt a+a{border:1px solid #14181A;color:#14181A}";
+        document.head.appendChild(cs); }
+    }
+    box.appendChild(kit);
     bw.parentNode.insertBefore(box, bw.nextSibling);
     if (!bw.querySelector(".rk-expert")) {
       var a = document.createElement("a"); a.className = "rk-expert"; a.href = TG; a.target = "_blank"; a.rel = "noopener";
