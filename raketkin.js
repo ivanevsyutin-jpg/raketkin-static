@@ -628,13 +628,57 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
     } catch (e) {}
   }
   function relevantsClean() {
-    // «Смотрите также» на странице товара: не предлагать распроданные, если есть хоть одна в наличии
-    var cont = document.querySelector(".t-store__relevants__container"); if (!cont) return;
-    var cards = [].slice.call(cont.querySelectorAll(".t-store__card"));
+    // "Смотрите также" on product pages: show only in-stock models. When Tilda picks sold-out ones,
+    // replace the block with our own grid of 4 similar in-stock models (same brand and shape, close price).
+    var cont = document.querySelector(".t-store__relevants__container"); if (!cont || cont.getAttribute("data-rk-rel")) return;
+    var cards = [].slice.call(cont.querySelectorAll(".t-store__card")); if (!cards.length) return;
     var inv = function (c) { var n = parseInt(c.getAttribute("data-product-inv"), 10); return isNaN(n) ? 1 : n; };
-    var alive = cards.filter(function (c) { return inv(c) > 0; });
-    if (!alive.length) return;
-    cards.forEach(function (c) { var hide = inv(c) <= 0; if ((c.style.display === "none") !== hide) c.style.display = hide ? "none" : ""; });
+    if (cards.every(function (c) { return inv(c) > 0; })) return;
+    cont.setAttribute("data-rk-rel", "1");
+    cards.forEach(function (c) { if (inv(c) <= 0) c.style.display = "none"; });
+    var keep = cards.filter(function (c) { return inv(c) > 0; }).map(function (c) { return String(c.getAttribute("data-product-uid") || c.getAttribute("data-product-lid")); });
+    var m = location.pathname.match(/\/tproduct\/(\d+)-/), self = m ? m[1] : "";
+    var KEY = "rkRelP1", cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
+    function ch(p, t) { var r = ""; (p.ch || []).forEach(function (x) { if (x.title === t) r = x.value; }); return r; }
+    function money(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " ₽"; }
+    function render(list) {
+      var me = null; list.forEach(function (p) { if (p.uid === self) me = p; });
+      var pool = list.filter(function (p) { return p.q > 0 && p.uid !== self; });
+      var score = function (p) {
+        if (keep.indexOf(p.uid) >= 0) return -1e9;
+        if (!me) return 0;
+        return (p.brand === me.brand ? -2e5 : 0) + (ch(p, "Форма ракетки") === ch(me, "Форма ракетки") ? -1e5 : 0) + Math.abs(p.price - me.price);
+      };
+      pool.sort(function (x, y) { return score(x) - score(y); });
+      var pick = pool.slice(0, 4); if (!pick.length) return;
+      var g = document.createElement("div"); g.className = "rk-bp__grid rk-rel";
+      pick.forEach(function (p) {
+        var a = document.createElement("a"); a.className = "rk-bp__card"; a.setAttribute("data-stock", "1"); a.href = p.url;
+        var shape = ch(p, "Форма ракетки").replace(/\s*\(.*\)/, "").toLowerCase(), bal = ch(p, "Баланс").toLowerCase();
+        var spec = [shape, bal ? bal + " баланс" : ""].filter(Boolean).join(" · ");
+        var img = p.img ? p.img.replace(/\/([^\/]+)$/, "/-/resize/500x500/$1") : "";
+        a.innerHTML = '<span class="rk-bp__img">' + (img ? '<img src="' + img + '" alt="" loading="lazy" width="500" height="500">' : "") + '</span><span class="rk-bp__name"></span><span class="rk-bp__spec"></span><span class="rk-bp__price"></span><span class="rk-bp__st">В наличии</span>';
+        var im = a.querySelector("img"); if (im) im.alt = p.title + ", ракетка для падела";
+        a.querySelector(".rk-bp__name").textContent = p.title;
+        a.querySelector(".rk-bp__spec").textContent = spec;
+        a.querySelector(".rk-bp__price").textContent = money(p.price);
+        g.appendChild(a);
+      });
+      cards.forEach(function (c) { c.style.display = "none"; });
+      cont.parentNode.insertBefore(g, cont.nextSibling);
+    }
+    if (cached && Date.now() - cached.t < 600000) { render(cached.d); return; }
+    fetch("https://store.tildaapi.com/api/getproductslist/?storepartuid=277169402972&recid=2359100721&getparts=true&getoptions=true&slice=1&size=200&c=" + Date.now())
+      .then(function (r) { return r.json(); }).then(function (j) {
+        var d = (j.products || []).map(function (p) {
+          var gal = []; try { gal = JSON.parse(p.gallery || "[]"); } catch (e) {}
+          var chs = []; try { chs = typeof p.characteristics === "string" ? JSON.parse(p.characteristics) : (p.characteristics || []); } catch (e) {}
+          return { uid: String(p.uid), title: p.title, url: p.url, price: parseFloat(p.price) || 0, q: parseInt(p.quantity, 10) || 0, brand: p.brand || "", img: gal[0] && gal[0].img, ch: chs };
+        });
+        try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
+        render(d);
+      }).catch(function () {});
   }
   function oosCards() {
     document.querySelectorAll(".js-product").forEach(function (c) {
