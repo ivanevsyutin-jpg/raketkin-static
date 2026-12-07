@@ -544,6 +544,9 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
           if (p.stock) { c.setAttribute("data-stock", "1"); c.classList.remove("rk-bp__card_oos"); if (st) st.textContent = "В наличии"; }
           else { c.removeAttribute("data-stock"); c.classList.add("rk-bp__card_oos"); if (st) st.textContent = "Нет в наличии"; }
         });
+        document.querySelectorAll(".rk-bp__grid").forEach(function (g) {
+          [].slice.call(g.children).filter(function (c) { return c.classList.contains("rk-bp__card_oos"); }).forEach(function (c) { g.appendChild(c); });
+        });
         var side = document.querySelector(".rk-rv__price");
         if (side) {
           var box = side.parentNode, p = map[uidOf(box.querySelector('a[href*="/tproduct/"]'))];
