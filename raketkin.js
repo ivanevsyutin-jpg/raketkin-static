@@ -630,14 +630,16 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
   function relevantsClean() {
     // "Смотрите также" on product pages: show only in-stock models. When Tilda picks sold-out ones,
     // replace the block with our own grid of 4 similar in-stock models (same brand and shape, close price).
-    var cont = document.querySelector(".t-store__relevants__container"); if (!cont || cont.getAttribute("data-rk-rel")) return;
+    var cont = document.querySelector(".t-store__relevants__container"); if (!cont) return;
     var cards = [].slice.call(cont.querySelectorAll(".t-store__card")); if (!cards.length) return;
     var inv = function (c) { var n = parseInt(c.getAttribute("data-product-inv"), 10); return isNaN(n) ? 1 : n; };
-    if (cards.every(function (c) { return inv(c) > 0; })) return;
-    cont.setAttribute("data-rk-rel", "1");
-    cards.forEach(function (c) { if (inv(c) <= 0) c.style.display = "none"; });
-    var keep = cards.filter(function (c) { return inv(c) > 0; }).map(function (c) { return String(c.getAttribute("data-product-uid") || c.getAttribute("data-product-lid")); });
+    var hideAll = function () { cards.forEach(function (c) { if (c.style.display !== "none") c.style.display = "none"; }); };
     var m = location.pathname.match(/\/tproduct\/(\d+)-/), self = m ? m[1] : "";
+    [].forEach.call(document.querySelectorAll(".rk-rel"), function (x) { if (x.getAttribute("data-for") !== self) x.parentNode.removeChild(x); });
+    if (document.querySelector(".rk-rel")) { hideAll(); return; }
+    if (cards.every(function (c) { return inv(c) > 0; })) return;
+    cards.forEach(function (c) { if (inv(c) <= 0 && c.style.display !== "none") c.style.display = "none"; });
+    if (window.__rkRelBusy === self) return; window.__rkRelBusy = self;
     var KEY = "rkRelP1", cached = null;
     try { cached = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
     function ch(p, t) { var r = ""; (p.ch || []).forEach(function (x) { if (x.title === t) r = x.value; }); return r; }
@@ -646,13 +648,14 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
       var me = null; list.forEach(function (p) { if (p.uid === self) me = p; });
       var pool = list.filter(function (p) { return p.q > 0 && p.uid !== self; });
       var score = function (p) {
-        if (keep.indexOf(p.uid) >= 0) return -1e9;
         if (!me) return 0;
         return (p.brand === me.brand ? -2e5 : 0) + (ch(p, "Форма ракетки") === ch(me, "Форма ракетки") ? -1e5 : 0) + Math.abs(p.price - me.price);
       };
       pool.sort(function (x, y) { return score(x) - score(y); });
       var pick = pool.slice(0, 4); if (!pick.length) return;
-      var g = document.createElement("div"); g.className = "rk-bp__grid rk-rel";
+      if (document.querySelector(".rk-rel") || !cont.isConnected) return;
+      var g = document.createElement("div"); g.className = "rk-bp__grid rk-rel"; g.setAttribute("data-for", self);
+      g.style.cssText = "max-width:1160px;margin:0 auto 24px;padding:0 20px;box-sizing:border-box";
       pick.forEach(function (p) {
         var a = document.createElement("a"); a.className = "rk-bp__card"; a.setAttribute("data-stock", "1"); a.href = p.url;
         var shape = ch(p, "Форма ракетки").replace(/\s*\(.*\)/, "").toLowerCase(), bal = ch(p, "Баланс").toLowerCase();
@@ -665,7 +668,7 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
         a.querySelector(".rk-bp__price").textContent = money(p.price);
         g.appendChild(a);
       });
-      cards.forEach(function (c) { c.style.display = "none"; });
+      [].forEach.call(cont.querySelectorAll(".t-store__card"), function (c) { c.style.display = "none"; });
       cont.parentNode.insertBefore(g, cont.nextSibling);
     }
     if (cached && Date.now() - cached.t < 600000) { render(cached.d); return; }
@@ -678,7 +681,7 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
         });
         try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {}
         render(d);
-      }).catch(function () {});
+      }).catch(function () { window.__rkRelBusy = 0; });
   }
   function oosCards() {
     document.querySelectorAll(".js-product").forEach(function (c) {
