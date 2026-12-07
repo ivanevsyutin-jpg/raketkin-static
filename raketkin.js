@@ -630,15 +630,14 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
   function relevantsClean() {
     // "Смотрите также" on product pages: show only in-stock models. When Tilda picks sold-out ones,
     // replace the block with our own grid of 4 similar in-stock models (same brand and shape, close price).
+    if (!document.getElementById("rk-rel-css")) { var st = document.createElement("style"); st.id = "rk-rel-css"; st.textContent = '.t-store__relevants__container .t-store__card[data-product-inv="0"]{display:none!important}.t-store__relevants__container.rk-rel-on .t-store__card-list{display:none!important}'; (document.head || document.documentElement).appendChild(st); }
     var cont = document.querySelector(".t-store__relevants__container"); if (!cont) return;
     var cards = [].slice.call(cont.querySelectorAll(".t-store__card")); if (!cards.length) return;
     var inv = function (c) { var n = parseInt(c.getAttribute("data-product-inv"), 10); return isNaN(n) ? 1 : n; };
-    var hideAll = function () { cards.forEach(function (c) { if (c.style.display !== "none") c.style.display = "none"; }); };
     var m = location.pathname.match(/\/tproduct\/(\d+)-/), self = m ? m[1] : "";
     [].forEach.call(document.querySelectorAll(".rk-rel"), function (x) { if (x.getAttribute("data-for") !== self) x.parentNode.removeChild(x); });
-    if (document.querySelector(".rk-rel")) { hideAll(); return; }
+    if (document.querySelector(".rk-rel")) { cont.classList.add("rk-rel-on"); return; }
     if (cards.every(function (c) { return inv(c) > 0; })) return;
-    cards.forEach(function (c) { if (inv(c) <= 0 && c.style.display !== "none") c.style.display = "none"; });
     if (window.__rkRelBusy === self) return; window.__rkRelBusy = self;
     var KEY = "rkRelP1", cached = null;
     try { cached = JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch (e) {}
@@ -668,7 +667,7 @@ if (!window.__rkLoadedMain) { window.__rkLoadedMain = true;
         a.querySelector(".rk-bp__price").textContent = money(p.price);
         g.appendChild(a);
       });
-      [].forEach.call(cont.querySelectorAll(".t-store__card"), function (c) { c.style.display = "none"; });
+      cont.classList.add("rk-rel-on");
       cont.parentNode.insertBefore(g, cont.nextSibling);
     }
     if (cached && Date.now() - cached.t < 600000) { render(cached.d); return; }
